@@ -21,7 +21,7 @@
 
   const $ = (id) => document.getElementById(id);
 
-  let requests = loadRequests();
+  const requests = loadRequests();
   let latestReference = null;
 
   function getAssets() {
@@ -71,7 +71,7 @@
 
       return parsed.filter(validRequest);
     } catch (error) {
-      console.warn("Maintenance storage unavailable or corrupt.");
+      console.error("Maintenance storage unavailable or corrupt.", error);
       return [];
     }
   }
@@ -85,6 +85,7 @@
 
       return true;
     } catch (error) {
+      console.error("Something went wrong.", error);
       return false;
     }
   }
