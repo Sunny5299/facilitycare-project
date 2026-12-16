@@ -25,7 +25,7 @@ jobs:
   deploy:
     name: Package, Deploy and Verify
 
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
 
     environment: production
 
