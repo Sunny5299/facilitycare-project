@@ -309,9 +309,10 @@
       `${request.duration} hours`
     );
 
-    const status = makeElement("p", request.status);
+    const status = makeElement("span", request.status);
 
-    status.className = getStatusClass(request.status);
+    status.className =
+        "badge " + getStatusClass(request.status);
 
     container.append(status);
   }
@@ -376,9 +377,7 @@
 
     // If the existing app exposes navigation,
     // use it without replacing Sunny's router.
-    if (typeof FC.show === "function") {
-      FC.show("confirmation");
-    }
+    window.location.hash = "#confirmation";
   }
 
   function changeStatus(reference, nextStatus) {
@@ -563,6 +562,31 @@
         showConfirmation(request);
       }
     }
+    FC.onShow("schedule", function () {
+     populateAssets();
+    });
+
+    FC.onShow("my-maintenance", function () {
+        renderRequests();
+    });
+
+    FC.onShow("confirmation", function () {
+        const request = requests.find(
+            item => item.reference === latestReference
+        );
+
+        if (request) {
+            showConfirmation(request);
+        }
+    });
+    FC.guard("confirmation", function () {
+        return Boolean(
+            latestReference &&
+            requests.some(
+                item => item.reference === latestReference
+            )
+        );
+    });
   }
 
   if (document.readyState === "loading") {
