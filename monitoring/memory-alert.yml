@@ -1,67 +1,68 @@
 apiVersion: 1
 groups:
 - orgId: 1
-name: facilitycare-memory-alert
-folder: FacilityCare Alerts
-interval: 30s
-rules:
+  name: facilitycare-memory-alert
+  folder: FacilityCare Alerts
+  interval: 30s
+  rules:
   - uid: facilitycare-high-memory
     title: Memory Usage Above 85%
     condition: C
     data:
-      - refId: A
-        relativeTimeRange:
-          from: 300
-          to: 0
-        datasourceUid: prometheus
-        model:
-          expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100
-          intervalMs: 1000
-          maxDataPoints: 43200
-          refId: A
-      - refId: B
-        relativeTimeRange:
-          from: 300
-          to: 0
-        datasourceUid: __expr__
-        model:
-          conditions:
-            - evaluator:
-                params: []
-                type: gt
-              operator:
-                type: and
-              query:
-                params:
-                  - A
-          datasource:
-            type: __expr__
-            uid: __expr__
-          expression: A
-          reducer: last
-          type: reduce
-      - refId: C
-        relativeTimeRange:
-          from: 300
-          to: 0
-        datasourceUid: __expr__
-        model:
-          conditions:
-            - evaluator:
-                params:
-                  - 85
-                type: gt
-              operator:
-                type: and
-              query:
-                params:
-                  - B
-          datasource:
-            type: __expr__
-            uid: __expr__
-          expression: B
-          reducer: last
-          type: threshold
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))
+          * 100
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __expr__
+      model:
+        conditions:
+        - evaluator:
+            params: []
+            type: gt
+          operator:
+            type: and
+          query:
+            params:
+            - A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        reducer: last
+        type: reduce
+    - refId: C
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __expr__
+      model:
+        conditions:
+        - evaluator:
+            params:
+            - 85
+            type: gt
+          operator:
+            type: and
+          query:
+            params:
+            - B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: B
+        reducer: last
+        type: threshold
     noDataState: NoData
     execErrState: Alerting
     for: 2m
