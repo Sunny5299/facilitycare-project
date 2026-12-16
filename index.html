@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FacilityCare - Workplace Asset Maintenance &amp; Service Reliability</title>
+  <meta name="description" content="FacilityCare portal to locate assets, schedule maintenance and track work progress.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230b2545'/%3E%3Cpath d='M6 19V6h7v13H6zm9-8h3v8h-3z' fill='%2336c5d4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#home" data-nav="home" aria-label="FacilityCare home">
+        <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16h-2v-3H6v3H4zm4-14v2h2V7H8zm0 4v2h2v-2H8zm0 4v1h2v-1H8zm8-4h3a1 1 0 0 1 1 1v9h-4V11zm1.5 2v2H19v-2h-1.5z" fill="currentColor"/></svg>
+        <span class="brand-name">FacilityCare</span>
+        <span class="version-badge" id="version-badge">v1.0.0</span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="main-nav">
+        <span class="sr-only">Toggle menu</span>
+        <span class="bars" aria-hidden="true"></span>
+      </button>
+      <nav id="main-nav" class="main-nav" aria-label="Main">
+        <a href="#home" data-nav="home">Home</a>
+        <a href="#assets" data-nav="assets">Assets</a>
+        <a href="#schedule" data-nav="schedule">Schedule Maintenance</a>
+        <a href="#my-maintenance" data-nav="my-maintenance">My Maintenance</a>
+        <a href="#about" data-nav="about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- HOME (FR-01) -->
+    <section class="view" id="view-home" aria-labelledby="home-title">
+      <div class="hero">
+        <div class="hero-text">
+          <span class="eyebrow">Facilities portal</span>
+          <h1 id="home-title">Workplace <span>Facility &amp; Asset</span> Maintenance</h1>
+          <p>Raise and track maintenance requests for facility assets across our offices.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#schedule">Schedule Maintenance</a>
+            <a class="btn btn-light" href="#assets">View Assets</a>
+          </div>
+          <ul class="hero-chips">
+            <li>6 tracked assets</li>
+            <li>Preventive &amp; corrective</li>
+            <li>Live request tracking</li>
+          </ul>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 480 360" preserveAspectRatio="xMidYMid slice" focusable="false">
+            <defs>
+              <linearGradient id="hSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0c2a52" stop-opacity="0"/>
+                <stop offset="1" stop-color="#36c5d4" stop-opacity=".35"/>
+              </linearGradient>
+              <linearGradient id="hGlassA" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#27639b"/><stop offset="1" stop-color="#0d2f5a"/>
+              </linearGradient>
+              <linearGradient id="hGlassB" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#3b82b8"/><stop offset="1" stop-color="#15416f"/>
+              </linearGradient>
+              <pattern id="hWin" width="22" height="26" patternUnits="userSpaceOnUse">
+                <rect x="4" y="5" width="14" height="16" rx="2" fill="#9be7ef" opacity=".55"/>
+              </pattern>
+              <pattern id="hWin2" width="22" height="26" patternUnits="userSpaceOnUse">
+                <rect x="4" y="5" width="14" height="16" rx="2" fill="#cfeff5" opacity=".38"/>
+              </pattern>
+              <radialGradient id="hGlow" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#36c5d4" stop-opacity=".55"/><stop offset="1" stop-color="#36c5d4" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect width="480" height="360" fill="url(#hSky)"/>
+            <circle cx="360" cy="110" r="150" fill="url(#hGlow)"/>
+            <rect x="60" y="150" width="130" height="210" rx="6" fill="url(#hGlassB)" opacity=".85"/>
+            <rect x="60" y="150" width="130" height="210" fill="url(#hWin2)"/>
+            <rect x="215" y="46" width="150" height="314" rx="8" fill="url(#hGlassA)"/>
+            <rect x="215" y="46" width="150" height="314" fill="url(#hWin)"/>
+            <rect x="215" y="46" width="150" height="6" rx="3" fill="#8fe6ef" opacity=".7"/>
+            <rect x="385" y="120" width="86" height="240" rx="6" fill="url(#hGlassB)" opacity=".9"/>
+            <rect x="385" y="120" width="86" height="240" fill="url(#hWin2)"/>
+            <rect x="262" y="318" width="56" height="42" rx="4" fill="#071a33"/>
+            <rect x="0" y="352" width="480" height="8" fill="#071a33" opacity=".6"/>
+            <path d="M290 46 V22" stroke="#8fe6ef" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="290" cy="18" r="5" fill="#f5b700"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="quick-links" role="list">
+        <a class="quick-card" role="listitem" href="#assets"><span class="qicon" aria-hidden="true">&#127970;</span><strong>Asset Directory</strong><span>View all facility assets</span></a>
+        <a class="quick-card" role="listitem" href="#schedule"><span class="qicon" aria-hidden="true">&#128295;</span><strong>Maintenance</strong><span>Schedule or log a request</span></a>
+        <a class="quick-card" role="listitem" href="#my-maintenance"><span class="qicon" aria-hidden="true">&#128203;</span><strong>My Maintenance</strong><span>Track status &amp; history</span></a>
+        <a class="quick-card" role="listitem" href="#about"><span class="qicon" aria-hidden="true">&#8505;&#65039;</span><strong>About</strong><span>Release and data notes</span></a>
+      </div>
+    </section>
+
+    <!-- ASSETS (FR-02) -->
+    <section class="view" id="view-assets" aria-labelledby="assets-title" hidden>
+      <div class="card">
+        <h1 id="assets-title"><span aria-hidden="true">&#127970;</span> Asset Directory</h1>
+        <p class="muted">View facility assets and their current status. Statuses are illustrative (simulated).</p>
+        <div class="toolbar">
+          <div class="field grow">
+            <label for="search">Search by asset name, ID or location</label>
+            <input id="search" type="search" placeholder="e.g. HVAC, A-1003, Basement" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="location-filter">Location</label>
+            <select id="location-filter"><option value="">All Locations</option></select>
+          </div>
+        </div>
+        <p id="result-count" class="muted" role="status" aria-live="polite"></p>
+        <div id="asset-list" class="asset-grid"></div>
+        <p id="empty-message" class="empty" hidden>No assets match your search. Try a different name, ID or location.</p>
+      </div>
+    </section>
+
+    <!-- Schedule, Confirmation and My Maintenance pages are added by Member 2 -->
+    <section class="view" id="view-schedule" aria-labelledby="schedule-title" hidden>
+      <div class="card narrow center">
+        <h1 id="schedule-title"><span aria-hidden="true">&#128295;</span> Schedule Maintenance</h1>
+        <p class="muted">Coming soon. This page is added in the maintenance workflow release.</p>
+        <a class="btn btn-primary" href="#home">Back to Home</a>
+      </div>
+    </section>
+
+    <section class="view" id="view-confirmation" aria-labelledby="confirmation-title" hidden>
+      <div class="card narrow center">
+        <h1 id="confirmation-title"><span aria-hidden="true">&#10003;</span> Confirmation</h1>
+        <p class="muted">Coming soon. This page is added in the maintenance workflow release.</p>
+        <a class="btn btn-primary" href="#home">Back to Home</a>
+      </div>
+    </section>
+
+    <section class="view" id="view-my-maintenance" aria-labelledby="my-maintenance-title" hidden>
+      <div class="card narrow center">
+        <h1 id="my-maintenance-title"><span aria-hidden="true">&#128203;</span> My Maintenance</h1>
+        <p class="muted">Coming soon. This page is added in the maintenance workflow release.</p>
+        <a class="btn btn-primary" href="#home">Back to Home</a>
+      </div>
+    </section>
+
+    <!-- ABOUT (FR-09) -->
+    <section class="view" id="view-about" aria-labelledby="about-title" hidden>
+      <div class="card narrow">
+        <h1 id="about-title">About FacilityCare</h1>
+        <p>FacilityCare is a browser-based portal for a corporate facilities team to locate assets, schedule preventive or corrective maintenance and track work progress.</p>
+        <dl class="details">
+          <div><dt>Release version</dt><dd id="about-version">v1.0.0</dd></div>
+          <div><dt>Data</dt><dd>Fictional demonstration data only</dd></div>
+          <div><dt>Storage</dt><dd>Your browser (localStorage). No backend or database.</dd></div>
+        </dl>
+        <p class="note"><strong>Note:</strong> Asset statuses are <em>illustrative</em> (simulated). Requests are browser-local demonstrations, not instructions to operate real equipment.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>FacilityCare <span id="footer-version">v1.0.0</span> &middot; Fictional data &middot; Asset statuses are illustrative</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
