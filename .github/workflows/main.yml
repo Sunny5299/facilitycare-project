@@ -1,1 +1,92 @@
 
+name: PR Validation & Browser Tests
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies and Playwright browsers
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Validate HTML, CSS, and JavaScript
+        run: |
+          shopt -s globstar nullglob
+
+          js_files=(js/**/*.js)
+
+          for file in "${js_files[@]}"; do
+            echo "Validating $file"
+            node --check "$file"
+          done
+
+          npm run lint
+
+      - name: Run browser tests against local static server
+        run: |
+          npx http-server . -p 4173 > /tmp/http-server.log 2>&1 &
+
+          SERVER_PID=$!
+
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          echo "Waiting for the server to start..."
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null 2>&1; then
+              echo "Server is ready."
+              break
+            fi
+            sleep 1
+          done
+
+          if ! curl -fsS http://127.0.0.1:4173/ > /dev/null 2>&1; then
+            echo "Error: Server failed to start."
+            cat /tmp/http-server.log
+            exit 1
+          fi
+
+          echo "Running Playwright browser tests..."
+
+          PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/results.json \
+          PLAYWRIGHT_HTML_OPEN=never \
+          APP_URL=http://127.0.0.1:4173 \
+          npx playwright test --project=chromium --reporter=list,json,html
+
+      - name: Publish test and validation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          path: |
+            test-results/
+            playwright-report/
+            /tmp/http-server.log
+          if-no-files-found: ignore
+
