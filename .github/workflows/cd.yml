@@ -50,7 +50,12 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run pre-deployment browser tests
-        run: npm test
+        env:
+           APP_URL: http://127.0.0.1:4173
+        run: |
+            npx http-server . -a 127.0.0.1 -p 4173 -c-1 &
+            npx wait-on http://127.0.0.1:4173
+            npm test
 
       - name: Verify preconfigured AWS authentication
         run: |
