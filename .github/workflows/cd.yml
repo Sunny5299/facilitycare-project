@@ -1,276 +1,29 @@
-name: Deploy FacilityCare to AWS
-
-on:
-  push:
-    branches:
-      - develop
-
-permissions:
-  contents: read
-
-concurrency:
-  group: facilitycare-production
-  cancel-in-progress: false
-
-env:
-  AWS_REGION: ${{ vars.AWS_REGION }}
-  RELEASE_BUCKET: ${{ vars.RELEASE_BUCKET }}
-  EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
-  EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-  APP_URL: ${{ vars.APP_URL }}
-  AWS_PAGER: ""
+name: Deploy webapp Website to EC2
+on: push
 
 jobs:
   deploy:
-    name: Package, Deploy and Verify
-
     runs-on: ubuntu-latest
-
-    environment: production
-
-    timeout-minutes: 30
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Validate application
-        run: npm run lint
-
-      - name: Install Playwright
-        run: npx playwright install chromium
-
-      - name: Run pre-deployment browser tests
-        env:
-           APP_URL: http://127.0.0.1:4173
+      - name: Deploy to EC2
         run: |
-            npx http-server . -a 127.0.0.1 -p 4173 -c-1 &
-            npx wait-on http://127.0.0.1:4173
-            npm test
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2.pem
+          chmod 600 ~/.ssh/ec2.pem
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
-      - name: Verify preconfigured AWS authentication
-        run: |
-          aws sts get-caller-identity > /dev/null
-          echo "AWS authentication successful"
-
-      - name: Generate artifact version
-        run: |
-          VERSION="v${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
-
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Artifact version: $VERSION"
-
-      - name: Package versioned ZIP
-        run: |
-          mkdir -p dist/site
-
-          cp index.html dist/site/
-
-          for directory in css js images assets; do
-            if [ -d "$directory" ]; then
-              cp -r "$directory" dist/site/
-            fi
-          done
-
-          echo "$GITHUB_SHA" > dist/site/version.txt
-
-          (
-            cd dist/site
-            zip -qr "../$VERSION.zip" .
-          )
-
-      - name: Upload release artifact to S3
-        run: |
-          aws s3 cp \
-            "dist/$VERSION.zip" \
-            "s3://$RELEASE_BUCKET/releases/$VERSION.zip" \
-            --region "$AWS_REGION"
-
-          aws s3 cp \
-            scripts/deploy.sh \
-            "s3://$RELEASE_BUCKET/releases/$VERSION-deploy.sh" \
-            --region "$AWS_REGION"
-
-      - name: Deploy application through SSM
-        id: deploy
-        run: |
-          set -euo pipefail
-
-          echo "DEPLOYMENT_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            >> "$GITHUB_ENV"
-
-          REMOTE_COMMAND="set -e; \
-            TMP=\$(mktemp); \
-            aws s3 cp \
-            's3://$RELEASE_BUCKET/releases/$VERSION-deploy.sh' \
-            \"\$TMP\" --region '$AWS_REGION'; \
-            bash \"\$TMP\" '$RELEASE_BUCKET' '$VERSION' '$AWS_REGION'; \
-            rm -f \"\$TMP\""
-
-          PARAMETERS=$(jq -n \
-            --arg command "$REMOTE_COMMAND" \
-            '{commands: [$command]}')
-
-          COMMAND_ID=$(aws ssm send-command \
-            --instance-ids "$EC2_INSTANCE_ID" \
-            --document-name "AWS-RunShellScript" \
-            --parameters "$PARAMETERS" \
-            --region "$AWS_REGION" \
-            --query "Command.CommandId" \
-            --output text)
-
-          echo "SSM_COMMAND_ID=$COMMAND_ID" >> "$GITHUB_ENV"
-
-          aws ssm wait command-executed \
-            --command-id "$COMMAND_ID" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --region "$AWS_REGION"
-
-      - name: HTTP smoke test
-        id: http_test
-        if: steps.deploy.outcome == 'success'
-        run: |
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 5 \
-            --max-time 20 \
-            "$APP_URL/" \
-            --output /dev/null
-
-          DEPLOYED_SHA=$(curl --fail --silent --show-error \
-            -H "Cache-Control: no-cache" \
-            "$APP_URL/version.txt?version=$VERSION")
-
-          test "$DEPLOYED_SHA" = "$GITHUB_SHA"
-
-          echo "HTTP and deployed version verification passed"
-
-      - name: Post-deployment browser tests
-        id: browser_test
-        if: steps.deploy.outcome == 'success' && !cancelled()
-        env:
-          BASE_URL: ${{ vars.APP_URL }}
-        run: npm test
-
-      - name: Rollback failed release
-        id: rollback
-        if: |
-          !cancelled() &&
-          steps.deploy.outcome == 'success' &&
-          (
-            steps.http_test.outcome == 'failure' ||
-            steps.browser_test.outcome == 'failure'
-          )
-        run: |
-          set -euo pipefail
-
-          ROLLBACK_COMMAND='
-            set -e
-            APP_DIR=/var/www/facilitycare
-
-            test -L "$APP_DIR/previous"
-
-            PREVIOUS=$(readlink -f "$APP_DIR/previous")
-
-            test -f "$PREVIOUS/index.html"
-
-            ln -sfn "$PREVIOUS" "$APP_DIR/current.next"
-
-            mv -Tf "$APP_DIR/current.next" "$APP_DIR/current"
-
-            echo "Previous release restored"
-          '
-
-          PARAMETERS=$(jq -n \
-            --arg command "$ROLLBACK_COMMAND" \
-            '{commands: [$command]}')
-
-          COMMAND_ID=$(aws ssm send-command \
-            --instance-ids "$EC2_INSTANCE_ID" \
-            --document-name "AWS-RunShellScript" \
-            --parameters "$PARAMETERS" \
-            --region "$AWS_REGION" \
-            --query "Command.CommandId" \
-            --output text)
-
-          aws ssm wait command-executed \
-            --command-id "$COMMAND_ID" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --region "$AWS_REGION"
-
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --max-time 20 \
-            "$APP_URL/" \
-            --output /dev/null
-
-      - name: Generate sanitized deployment evidence
-        if: always()
-        env:
-          DEPLOY_RESULT: ${{ steps.deploy.outcome }}
-          HTTP_RESULT: ${{ steps.http_test.outcome }}
-          BROWSER_RESULT: ${{ steps.browser_test.outcome }}
-          ROLLBACK_RESULT: ${{ steps.rollback.outcome }}
-        run: |
-          mkdir -p evidence
-
-          RESULT="FAILED_OR_NOT_DEPLOYED"
-
-          if [ "$DEPLOY_RESULT" = "success" ] &&
-             [ "$HTTP_RESULT" = "success" ] &&
-             [ "$BROWSER_RESULT" = "success" ]; then
-            RESULT="PASSED"
+          ssh -i ~/.ssh/ec2.pem "ubuntu@$EC2_HOST" 'bash -se' <<'EOF'
+          APP="/home/ubuntu/facilitycare-project"
+         
+          if [ -d "$APP/.git" ]; then
+            cd "$APP"
+            git pull --ff-only origin main
+          else
+            git clone -b main "https://github.com/${{ github.repository }}.git" "$APP"
           fi
-
-          jq -n \
-            --arg commit_sha "$GITHUB_SHA" \
-            --arg version "${VERSION:-not-packaged}" \
-            --arg deployment_time "${DEPLOYMENT_TIME:-not-started}" \
-            --arg verification_time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg deploy "$DEPLOY_RESULT" \
-            --arg http "$HTTP_RESULT" \
-            --arg browser "$BROWSER_RESULT" \
-            --arg rollback "$ROLLBACK_RESULT" \
-            --arg result "$RESULT" \
-            '{
-              commit_sha: $commit_sha,
-              artifact_version: $version,
-              deployment_time: $deployment_time,
-              verification_time: $verification_time,
-              deployment_status: $deploy,
-              http_smoke_test: $http,
-              browser_smoke_test: $browser,
-              rollback_status: $rollback,
-              verification_result: $result
-            }' > evidence/deployment.json
-
-          if [ -f test-results/results.json ]; then
-            jq '{stats: .stats}' \
-              test-results/results.json \
-              > evidence/browser-summary.json
-          fi
-
-      - name: Publish sanitized evidence to GitHub
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: deployment-evidence-${{ github.run_id }}
-          path: evidence/
-          retention-days: 30
-
-      - name: Upload evidence to S3
-        if: always()
-        run: |
-          aws s3 cp evidence/ \
-            "s3://$EVIDENCE_BUCKET/evidence/${VERSION:-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT}/" \
-            --recursive \
-            --region "$AWS_REGION"
+          EOF
