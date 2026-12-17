@@ -24,6 +24,6 @@ jobs:
             cd "$APP"
             git pull --ff-only origin main
           else
-            git clone -b main "https://github.com/${{ github.repository }}.git" "$APP"
+            git clone -b feature/ci-validation "https://github.com/${{ github.repository }}.git" "$APP"
           fi
           EOF
