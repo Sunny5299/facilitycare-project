@@ -1,0 +1,169 @@
+name: Deploy FacilityCare to AWS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facilitycare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Package, Deploy and Verify
+    runs-on: [self-hosted, linux]
+    environment: production
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      RELEASE_BUCKET: ${{ vars.RELEASE_BUCKET }}
+      EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      APP_URL: ${{ vars.APP_URL }}
+      AWS_PAGER: ""
+      AWS_MAX_ATTEMPTS: "2"
+      CI: "true"
+      BASE_URL: ""
+
+    steps:
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify prerequisites
+        run: |
+          for tool in aws jq zip unzip curl sha256sum realpath flock; do
+            command -v "$tool" >/dev/null || {
+              echo "Required tool missing: $tool"
+              exit 1
+            }
+          done
+          bash scripts/validate-env.sh
+          aws sts get-caller-identity --region "$AWS_REGION" >/dev/null
+          mkdir -p reports evidence/deployment
+          echo "AWS authentication and prerequisites checked"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate application
+        id: lint
+        run: npm run lint
+
+      - name: Validate Bash scripts
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: Test deployment and rollback locally with mocked AWS
+        run: bash checks/test-pipeline.sh
+
+      - name: Install Chromium
+        run: npx --no-install playwright install chromium
+
+      - name: Run pre-deployment browser tests
+        id: pre_browser
+        env:
+          BASE_URL: ""
+          REPORT_PATH: reports/pre-deployment.json
+        run: npm test
+
+      - name: Generate version and package site
+        id: package
+        run: |
+          VERSION="v${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
+          bash scripts/package-release.sh "$VERSION" "$GITHUB_SHA"
+          ARTIFACT_SHA256=$(sha256sum "dist/$VERSION.zip" | cut -d ' ' -f 1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ARTIFACT_SHA256=$ARTIFACT_SHA256" >> "$GITHUB_ENV"
+
+      - name: Upload versioned release and scripts
+        id: upload
+        run: |
+          aws s3 cp "dist/$VERSION.zip" \
+            "s3://$RELEASE_BUCKET/releases/$VERSION.zip" --region "$AWS_REGION" --only-show-errors
+          for script in deploy rollback; do
+            aws s3 cp "scripts/$script.sh" \
+              "s3://$RELEASE_BUCKET/releases/$VERSION-$script.sh" --region "$AWS_REGION" --only-show-errors
+          done
+
+      - name: Deploy via Systems Manager
+        id: deploy
+        run: |
+          echo "DEPLOYMENT_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          bash scripts/run-ssm.sh deploy
+          echo "DEPLOYMENT_COMPLETED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: HTTP and release verification
+        id: http_test
+        if: ${{ steps.deploy.outcome == 'success' }}
+        run: bash scripts/http-smoke.sh "$GITHUB_SHA" "$VERSION"
+
+      - name: Post-deployment browser tests
+        id: browser_test
+        if: ${{ steps.deploy.outcome == 'success' && steps.http_test.outcome == 'success' }}
+        env:
+          BASE_URL: ${{ vars.APP_URL }}
+          REPORT_PATH: reports/post-deployment.json
+        run: npm test
+
+      - name: Roll back failed smoke tests
+        id: rollback
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && (steps.http_test.outcome == 'failure' || steps.browser_test.outcome == 'failure') }}
+        run: bash scripts/run-ssm.sh rollback
+
+      - name: Verify restored release
+        id: rollback_http
+        if: ${{ !cancelled() && steps.rollback.outcome == 'success' }}
+        run: bash scripts/http-smoke.sh "$RESTORED_SHA" "${RESTORED_VERSION:-}"
+
+      - name: Generate sanitized deployment evidence
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        env:
+          LINT_RESULT: ${{ steps.lint.outcome }}
+          PRE_BROWSER_RESULT: ${{ steps.pre_browser.outcome }}
+          PACKAGE_RESULT: ${{ steps.package.outcome }}
+          UPLOAD_RESULT: ${{ steps.upload.outcome }}
+          DEPLOY_RESULT: ${{ steps.deploy.outcome }}
+          HTTP_RESULT: ${{ steps.http_test.outcome }}
+          BROWSER_RESULT: ${{ steps.browser_test.outcome }}
+          ROLLBACK_RESULT: ${{ steps.rollback.outcome }}
+          ROLLBACK_HTTP_RESULT: ${{ steps.rollback_http.outcome }}
+        run: bash scripts/deployment-evidence.sh
+
+      - name: Publish sanitized evidence to GitHub
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            evidence/deployment/deployment.json
+            evidence/deployment/pre-browser-summary.json
+            evidence/deployment/post-browser-summary.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload sanitized evidence to S3
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          test -f evidence/deployment/deployment.json
+          for report in deployment.json pre-browser-summary.json post-browser-summary.json; do
+            aws s3 cp "evidence/deployment/$report" \
+              "s3://$EVIDENCE_BUCKET/evidence/${VERSION:-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT}/$report" \
+              --region "$AWS_REGION" --only-show-errors
+          done
