@@ -8,8 +8,7 @@ on:
 
   pull_request:
     branches:
-      - main
-      - develop
+      - feature/ci-validation
 
   workflow_dispatch:
 
