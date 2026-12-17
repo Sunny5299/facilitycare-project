@@ -47,7 +47,7 @@ jobs:
     name: Deploy Website
     needs: ci
 
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/feature/ci-validation' && github.event_name != 'pull_request'
 
     runs-on: ubuntu-latest
 
