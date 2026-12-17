@@ -18,7 +18,7 @@ jobs:
           ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
           ssh -i ~/.ssh/ec2.pem "ubuntu@$EC2_HOST" 'bash -se' <<'EOF'
-          APP="/home/ubuntu/facilitycare-project"
+          APP="/home/ec2-user/facilitycare-project"
          
           if [ -d "$APP/.git" ]; then
             cd "$APP"
