@@ -1,29 +1,85 @@
-name: Deploy webapp Website to EC2
-on: push
+
+name: CI/CD - FacilityCare Website
+
+on:
+  push:
+    branches:
+      - feature/ci-validation
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
-  deploy:
+
+  # Continuous Integration
+  ci:
+    name: Validate Website
     runs-on: ubuntu-latest
-    env:
-      EC2_HOST: ${{ secrets.EC2_HOST }}
-      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
 
     steps:
-      - name: Deploy to EC2
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2.pem
-          chmod 600 ~/.ssh/ec2.pem
-          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-          ssh -i ~/.ssh/ec2.pem "ec2-user@$EC2_HOST" 'bash -se' <<'EOF'
-          APP="/home/ec2-user/facilitycare-project"
-         
-          if [ -d "$APP/.git" ]; then
-            cd "$APP"
-            git pull --ff-only origin main
-          else
-            git clone -b main "https://github.com/${{ github.repository }}.git" "$APP"
-          fi
-          EOF
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Validate JavaScript and Website
+        run: npm run lint
+
+      - name: Check HTML Entry Point
+        run: test -f index.html
+
+  # Continuous Deployment
+  cd:
+    name: Deploy Website
+    needs: ci
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare Website
+        run: |
+          mkdir -p dist
+          rsync -av \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='dist' \
+            --exclude='package*.json' \
+            --exclude='.env*' \
+            ./ dist/
+
+      - name: Upload Website Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
