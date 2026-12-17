@@ -1,16 +1,21 @@
-
-variable "bucket_suffix" {
-  description = "Unique suffix for S3 bucket names"
-  type        = string
-}
-
 resource "aws_s3_bucket" "releases" {
   bucket = "facilitycare-releases-${var.bucket_suffix}"
+
+  tags = {
+    Name    = "facilitycare-releases"
+    Purpose = "release-artifacts"
+  }
 }
 
 resource "aws_s3_bucket" "evidence" {
   bucket = "facilitycare-evidence-${var.bucket_suffix}"
+
+  tags = {
+    Name    = "facilitycare-evidence"
+    Purpose = "deployment-evidence"
+  }
 }
+
 resource "aws_s3_bucket_versioning" "releases" {
   bucket = aws_s3_bucket.releases.id
 
