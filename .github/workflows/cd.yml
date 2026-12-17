@@ -1,29 +1,69 @@
-name: Deploy webapp Website to EC2
-on: push
+
+name: Deploy Webapp Website to EC2
+
+on:
+  push:
+    branches:
+      - main
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     env:
       EC2_HOST: ${{ secrets.EC2_HOST }}
       EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+      EC2_USER: ubuntu
 
     steps:
-      - name: Deploy to EC2
+      - name: Check EC2 Connectivity
+        run: |
+          echo "Checking EC2 connection..."
+          nc -zv -w 10 "$EC2_HOST" 22
+
+      - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+
           printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2.pem
           chmod 600 ~/.ssh/ec2.pem
-          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
-          ssh -i ~/.ssh/ec2.pem "ubuntu@$EC2_HOST" 'bash -se' <<'EOF'
-          APP="/home/ec2-user/facilitycare-project"
-         
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Test SSH Connection
+        run: |
+          ssh -i ~/.ssh/ec2.pem \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            "$EC2_USER@$EC2_HOST" "whoami && hostname"
+
+      - name: Deploy to EC2
+        run: |
+          ssh -i ~/.ssh/ec2.pem \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            "$EC2_USER@$EC2_HOST" 'bash -se' <<'EOF'
+
+          APP="$HOME/facilitycare-project"
+
+          echo "Starting deployment..."
+
           if [ -d "$APP/.git" ]; then
             cd "$APP"
+            git fetch origin main
+            git checkout main
             git pull --ff-only origin main
           else
-            git clone -b develop "https://github.com/${{ github.repository }}.git" "$APP"
+            git clone -b develop \
+              "https://github.com/${{ github.repository }}.git" \
+              "$APP"
           fi
+
+          echo "Deployed commit:"
+          git -C "$APP" rev-parse HEAD
+
+          echo "Deployment successful!"
           EOF
