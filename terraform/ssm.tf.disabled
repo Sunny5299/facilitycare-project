@@ -1,0 +1,48 @@
+resource "aws_ssm_document" "facilitycare_deploy" {
+  name            = "FacilityCare-Deploy"
+  document_type   = "Command"
+  document_format = "YAML"
+
+  content = yamlencode({
+    schemaVersion = "2.2"
+    description   = "Deploy a versioned FacilityCare ZIP from S3"
+
+    parameters = {
+      ReleaseVersion = {
+        type           = "String"
+        description    = "Release identifier"
+        allowedPattern = "^[a-zA-Z0-9._-]+$"
+      }
+    }
+
+    mainSteps = [
+      {
+        action = "aws:runShellScript"
+        name   = "DeployFacilityCare"
+
+        inputs = {
+          timeoutSeconds = "600"
+
+          runCommand = [
+            "set -euo pipefail",
+            "VERSION='{{ ReleaseVersion }}'",
+            "BUCKET='${aws_s3_bucket.releases.bucket}'",
+            "BASE='/opt/facilitycare'",
+            "mkdir -p \"$BASE/releases/$VERSION\"",
+            "aws s3 cp \"s3://$BUCKET/releases/$VERSION.zip\" \"/tmp/$VERSION.zip\"",
+            "aws s3 cp \"s3://$BUCKET/releases/$VERSION.sha256\" \"/tmp/$VERSION.sha256\"",
+            "cd /tmp",
+            "sha256sum -c \"$VERSION.sha256\"",
+            "unzip -oq \"$VERSION.zip\" -d \"$BASE/releases/$VERSION\"",
+            "test -f \"$BASE/releases/$VERSION/index.html\"",
+            "ln -sfn \"$BASE/releases/$VERSION\" \"$BASE/current.new\"",
+            "mv -Tf \"$BASE/current.new\" \"$BASE/current\"",
+            "nginx -t",
+            "systemctl reload nginx",
+            "curl -fsS http://localhost/ > /dev/null"
+          ]
+        }
+      }
+    ]
+  })
+}
